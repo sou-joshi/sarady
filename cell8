@@ -302,9 +302,10 @@ FROM inventory i LEFT JOIN icf_inventory old ON old.run_id=v_previous AND old.as
    SET v_projection=concat_ws(',',transform(tbl.columns_,x -> concat('`',replace(x.column_name,'`','``'),'`')));
    SET v_assets=transform(tbl.columns_,x -> x.asset_key);
    SET v_cells=concat_ws(',',transform(tbl.columns_,x -> concat(
-     'named_struct(''asset_key'',''',x.asset_key,''',''column_name'',''',x.asset_key,''',''v'',',
-     CASE WHEN lower(x.data_type) RLIKE '^(array|map|struct|variant)' THEN concat('to_json(`',replace(x.column_name,'`','``'),'`)')
-          ELSE concat('CAST(`',replace(x.column_name,'`','``'),'` AS STRING)') END,')')));
+ 'named_struct(',chr(39),'asset_key',chr(39),',',chr(39),x.asset_key,chr(39),',',
+ chr(39),'column_name',chr(39),',',chr(39),x.asset_key,chr(39),',',chr(39),'v',chr(39),',',
+ CASE WHEN lower(x.data_type) RLIKE '^(array|map|struct|variant)' THEN concat('to_json(`',replace(x.column_name,'`','``'),'`)')
+ ELSE concat('CAST(`',replace(x.column_name,'`','``'),'` AS STRING)') END,')')));
    scan_one_table: BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -313,8 +314,7 @@ FROM inventory i LEFT JOIN icf_inventory old ON old.run_id=v_previous AND old.as
       RESIGNAL;
     END;
     SET v_sql=replace(replace(replace(replace(v_capture_template,'__PROJECTION__',v_projection),'__SOURCE__',v_source),
-      '__CELLS__',v_cells),'__ROW_BOUND__',concat('ORDER BY xxhash64(to_json(named_struct(',
-       concat_ws(',',transform(tbl.columns_,(x,idx) -> concat('''c',cast(idx AS STRING),''',`',replace(x.column_name,'`','``'),'`'))),'))) LIMIT ',cast(v_rows AS STRING)));
+      '__CELLS__',v_cells),'__ROW_BOUND__',concat('ORDER BY xxhash64(to_json(struct(',v_projection,'))) LIMIT ',cast(v_rows AS STRING)));
     EXECUTE IMMEDIATE v_sql INTO v_sample_json USING v_max_chars AS max_chars,16777216 AS sample_budget;
     SET v_sample_captured_at=current_timestamp();
     EXECUTE IMMEDIATE v_stats_template USING v_sample_json AS sample_json,v_salt AS salt,v_signature AS signature,
