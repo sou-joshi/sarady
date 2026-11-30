@@ -1,0 +1,15 @@
+SELECT
+  routine_catalog,
+  routine_schema,
+  last_altered,
+  CASE
+    WHEN routine_definition IS NULL
+      THEN 'DEFINITION_NOT_VISIBLE'
+    WHEN instr(routine_definition, 'ICF_RUN_FAILED') > 0
+      THEN 'OLD_HANDLER'
+    WHEN instr(upper(routine_definition), 'RESIGNAL') > 0
+      THEN 'UPDATED_HANDLER'
+    ELSE 'CHECK_DEFINITION'
+  END AS handler_status
+FROM system.information_schema.routines
+WHERE routine_name = 'icf_run';
