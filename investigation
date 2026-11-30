@@ -13,3 +13,32 @@ SELECT
   END AS handler_status
 FROM system.information_schema.routines
 WHERE routine_name = 'icf_run';
+
+
+
+
+USE CATALOG ifbi_edw_dev_raw;
+USE SCHEMA governance_observability;
+
+-- Run health and findings summary
+SELECT * FROM icf_health;
+SELECT * FROM icf_alert_summary;
+
+-- Coverage completed so far
+SELECT profile_status, COUNT(*) AS columns
+FROM icf_current
+GROUP BY profile_status;
+
+-- Existing tags versus ML findings
+SELECT
+  schema_name,
+  table_name,
+  column_name,
+  current_tags,
+  ml_identified_tier,
+  comparison,
+  profile_status
+FROM icf_current
+WHERE ml_identified_tier IS NOT NULL
+ORDER BY model_priority, schema_name, table_name, column_name
+LIMIT 20;
