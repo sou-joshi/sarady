@@ -42,3 +42,45 @@ FROM icf_current
 WHERE ml_identified_tier IS NOT NULL
 ORDER BY model_priority, schema_name, table_name, column_name
 LIMIT 20;
+
+
+
+USE CATALOG ifbi_edw_dev_raw;
+USE SCHEMA governance_observability;
+
+WITH latest AS (
+  SELECT *
+  FROM icf_runs
+  ORDER BY started_at DESC
+  LIMIT 1
+)
+SELECT 'Latest run status' AS metric,
+       COALESCE((SELECT status FROM latest), 'NO_RUN') AS value
+
+UNION ALL
+SELECT 'Published columns', CAST(COUNT(*) AS STRING)
+FROM icf_current
+
+UNION ALL
+SELECT 'Tables attempted',
+       CAST((SELECT tables_attempted FROM latest) AS STRING)
+
+UNION ALL
+SELECT 'Table errors',
+       CAST((SELECT table_errors FROM latest) AS STRING)
+
+UNION ALL
+SELECT 'New AI packets',
+       CAST((SELECT new_chunks FROM latest) AS STRING)
+
+UNION ALL
+SELECT CONCAT('Profile: ', status), CAST(COUNT(*) AS STRING)
+FROM icf_profiles
+WHERE run_id IN (SELECT run_id FROM latest)
+GROUP BY status
+
+UNION ALL
+SELECT CONCAT('Scan outcome: ', status), CAST(COUNT(*) AS STRING)
+FROM icf_scan_log
+WHERE run_id IN (SELECT run_id FROM latest)
+GROUP BY status;
