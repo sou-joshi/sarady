@@ -205,7 +205,7 @@ AS BEGIN
  BEGIN
    UPDATE icf_runs SET status='FAILED',completed_at=current_timestamp() WHERE run_id=v_run;
    UPDATE icf_control SET lease_run=NULL,lease_until=NULL,last_run=CASE WHEN last_run=v_run THEN v_previous ELSE last_run END WHERE id=1 AND lease_run=v_run;
-   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='ICF_RUN_FAILED: published results retained. Check icf_runs, icf_scan_log and warehouse statement details; no customer samples logged by framework.';
+   RESIGNAL;
  END;
  SELECT assert_true(sha2(v_stats_template,256)='e77d44faa8732fc4e97e7e448edb212c772e285c644d6f000279bfdbe2658d09'
   AND sha2(v_refs_template,256)='9dd12de4bccc784e4a3057634e24e45fd583c6d677c7f5e89f5edd9c44836399'
@@ -272,7 +272,7 @@ FROM inventory i LEFT JOIN icf_inventory old ON old.run_id=v_previous AND old.as
    FROM icf_inventory i LEFT JOIN icf_profiles p ON p.asset_key=i.asset_key AND p.run_id=v_previous
    LEFT JOIN icf_inventory oi ON oi.asset_key=i.asset_key AND oi.run_id=v_previous
    WHERE i.run_id=v_run AND upper(i.table_format)='DELTA' AND lower(i.data_type) NOT LIKE 'binary%'
-    AND NOT starts_with(i.column_name,'_fivetran_')
+    AND NOT startswith(i.column_name,'_fivetran_')
     AND (p.asset_key IS NULL OR p.spec_hash<>v_signature OR NOT(oi.schema_hash<=>i.schema_hash) OR p.status NOT LIKE '%PROFILED' OR p.profiled_at<timestampadd(HOUR,-v_refresh,current_timestamp()))
   ), tables AS (
    SELECT catalog_name,schema_name,table_name,
@@ -346,7 +346,7 @@ WITH current_refs AS (
 SELECT v_run,i.asset_key,
  CASE WHEN s.asset_key IS NOT NULL THEN current_timestamp() ELSE old.profiled_at END,
  CASE WHEN coalesce(upper(i.table_format),'')<>'DELTA' OR lower(i.data_type) LIKE 'binary%' THEN 'UNSUPPORTED_SOURCE_OR_TYPE'
-      WHEN starts_with(i.column_name,'_fivetran_') THEN 'EXCLUDED_CONNECTOR_METADATA'
+      WHEN startswith(i.column_name,'_fivetran_') THEN 'EXCLUDED_CONNECTOR_METADATA'
       WHEN s.asset_key IS NULL AND old.asset_key IS NOT NULL AND old.spec_hash=v_signature AND oi.schema_hash=i.schema_hash
             AND old.profiled_at>=timestampadd(HOUR,-v_refresh,current_timestamp()) THEN concat('REUSED_',regexp_replace(old.status,'^REUSED_',''))
       WHEN s.asset_key IS NULL THEN 'PENDING_SCAN'
