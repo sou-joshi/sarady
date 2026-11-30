@@ -203,7 +203,7 @@ AS BEGIN
  DECLARE v_extract_probe VARIANT;
  DECLARE EXIT HANDLER FOR SQLEXCEPTION
  BEGIN
-   UPDATE icf_runs SET status='FAILED',completed_at=current_timestamp() WHERE run_id=v_run;
+   UPDATE icf_runs SET status='FAILED',completed_at=current_timestamp(),tables_attempted=v_tables,new_chunks=v_new,table_errors=v_errors WHERE run_id=v_run;
    UPDATE icf_control SET lease_run=NULL,lease_until=NULL,last_run=CASE WHEN last_run=v_run THEN v_previous ELSE last_run END WHERE id=1 AND lease_run=v_run;
    RESIGNAL;
  END;
@@ -300,6 +300,7 @@ FROM inventory i LEFT JOIN icf_inventory old ON old.run_id=v_previous AND old.as
     BEGIN
       SET v_errors=v_errors+1;
       INSERT INTO icf_scan_log VALUES(v_run,sha2(v_source,256),v_source,v_started,'SOURCE_OR_AI_STATEMENT_FAILED',current_timestamp());
+      RESIGNAL;
     END;
     SET v_sql=replace(replace(replace(replace(v_stats_template,'__PROJECTION__',v_projection),'__SOURCE__',v_source),
       '__CELLS__',v_cells),'__ROW_BOUND__',concat('ORDER BY xxhash64(to_json(named_struct(',
