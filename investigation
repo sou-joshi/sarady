@@ -84,3 +84,13 @@ SELECT CONCAT('Scan outcome: ', status), CAST(COUNT(*) AS STRING)
 FROM icf_scan_log
 WHERE run_id IN (SELECT run_id FROM latest)
 GROUP BY status;
+
+
+SELECT
+    current_metastore() AS metastore,
+    split_part(current_metastore(), ':', 2) AS region;
+
+
+SELECT account_id
+FROM system.billing.usage
+LIMIT 1;
