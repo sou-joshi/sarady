@@ -94,3 +94,35 @@ SELECT
 SELECT account_id
 FROM system.billing.usage
 LIMIT 1;
+
+
+
+BEGIN
+  DECLARE v_old_run STRING;
+
+  SET v_old_run = (
+    SELECT lease_owner
+    FROM ifbi_edw_dev_raw.governance_observability.icf4_state
+    WHERE id = 1
+  );
+
+  IF v_old_run IS NOT NULL THEN
+    UPDATE ifbi_edw_dev_raw.governance_observability.icf4_runs
+    SET status = 'FAILED',
+        completed_at = current_timestamp()
+    WHERE run_id = v_old_run
+      AND status = 'RUNNING';
+
+    UPDATE ifbi_edw_dev_raw.governance_observability.icf4_state
+    SET lease_owner = NULL,
+        lease_until = NULL
+    WHERE id = 1
+      AND lease_owner = v_old_run;
+  END IF;
+
+  CALL ifbi_edw_dev_raw.governance_observability.icf4_refresh_inventory();
+  CALL ifbi_edw_dev_raw.governance_observability.icf4_scan_batch();
+
+  SELECT *
+  FROM ifbi_edw_dev_raw.governance_observability.icf4_health;
+END;
