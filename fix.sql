@@ -40,3 +40,10 @@ JOIN system.billing.usage u
 WHERE ABS(c.expected_fraction - c.priced_fraction) > 0.000001
 GROUP BY ALL
 ORDER BY is_prd DESC, affected_records DESC;
+
+
+
+CASE
+    WHEN r.sku_name = 'GENIE_FREE_USAGE' THEN CAST(0 AS DOUBLE)
+    ELSE CAST(p.pricing.effective_list.default AS DOUBLE)
+END AS usd_rate,
